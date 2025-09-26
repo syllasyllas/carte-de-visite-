@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Hub de Contact Immersif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.1/dist/browser-image-compression.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <style>
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .slide-down { animation: slideDown 0.3s ease-out; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .client-card { transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; }
+        .client-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .modal-overlay { transition: opacity 0.3s ease-in-out; }
+        .modal-content { transition: transform 0.3s ease-in-out; }
+        .tab-btn { transition: all 0.2s ease-in-out; }
+        .tab-btn.active { border-color: #3b82f6; color: #3b82f6; background-color: #eff6ff; }
+        #notification-container { transition: transform 0.5s ease-in-out; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans">
+
+    <div id="notification-container" class="fixed top-5 right-5 z-50 transform translate-x-[120%]">
+        <div id="notification-content" class="p-4 rounded-lg shadow-lg text-white">
+            <span id="notification-message"></span>
+        </div>
+    </div>
+
+    <div id="app-container" class="min-h-screen p-4">
+        <div id="login-container" class="w-full max-w-md mx-auto fade-in">
+             <div class="bg-white shadow-lg rounded-xl p-8 mt-10">
+                <h1 class="text-3xl font-bold text-center text-gray-900 mb-2">Accès Administrateur</h1>
+                <p class="text-center text-gray-500 mb-8">Connectez-vous pour gérer les profils.</p>
+                <form id="login-form">
+                    <div class="mb-4">
+                        <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="email" name="email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="votre@email.com">
+                    </div>
+                    <div class="mb-6">
+                        <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
+                        <input type="password" id="password" name="password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Connexion
+                    </button>
+                    <p id="login-error" class="text-red-500 text-sm mt-4 text-center"></p>
+                </form>
+            </div>
+        </div>
+
+        <div id="dashboard-container" class="w-full max-w-7xl mx-auto hidden fade-in">
+            <div class="bg-white shadow-lg rounded-xl p-8">
+                <header class="flex justify-between items-center mb-8 border-b pb-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-gray-900">Tableau de Bord</h1>
+                        <p class="text-gray-500">Gérez les clients et leurs profils immersifs.</p>
+                    </div>
+                    <div>
+                        <span id="user-email" class="text-sm text-gray-600 mr-4"></span>
+                        <button id="logout-button" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors">
+                            Déconnexion
+                        </button>
+                    </div>
+                </header>
+                
+                <main id="main-content-view">
+                     <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-semibold">Liste des Clients</h2>
+                        <button id="add-client-btn" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors">
+                            + Ajouter un Client
+                        </button>
+                    </div>
+                    <div id="add-client-form-container" class="bg-gray-50 p-6 rounded-lg mb-6 hidden slide-down">
+                        <h3 class="text-xl font-semibold mb-4">Nouveau Client</h3>
+                        <form id="add-client-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input type="text" id="add_nom_entreprise" placeholder="Nom de l'entreprise" required class="w-full px-4 py-2 border rounded-lg">
+                            <input type="text" id="add_personne_contact" placeholder="Personne de contact" required class="w-full px-4 py-2 border rounded-lg">
+                            <input type="email" id="add_email_contact" placeholder="Email de contact" required class="w-full px-4 py-2 border rounded-lg">
+                            <input type="tel" id="add_telephone_contact" placeholder="Téléphone de contact" required class="w-full px-4 py-2 border rounded-lg">
+                            <select id="add_statut_abonnement" required class="w-full px-4 py-2 border rounded-lg">
+                                <option value="Actif">Actif</option>
+                                <option value="Inactif">Inactif</option>
+                            </select>
+                            <div class="md:col-span-2 flex justify-end gap-2">
+                                <button type="button" id="cancel-add-client-btn" class="bg-gray-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-600">Annuler</button>
+                                <button type="submit" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700">Enregistrer</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div id="clients-list" class="space-y-4">
+                       <p id="loading-clients" class="text-gray-500">Chargement des clients...</p>
+                    </div>
+                </main>
+
+                <main id="manage-client-view" class="hidden">
+                    <div class="flex items-center mb-6">
+                        <button id="back-to-list-btn" class="mr-4 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg">&larr; Retour</button>
+                        <h2 class="text-2xl font-semibold">Gérer le client : <span id="client-name-title" class="text-blue-600"></span></h2>
+                    </div>
+                    <input type="hidden" id="edit_client_id">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 space-y-6">
+                            <div class="bg-gray-50 p-6 rounded-lg">
+                                <h3 class="text-xl font-semibold mb-4 border-b pb-2">Informations de Contact</h3>
+                                <form id="edit-contact-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                     <div>
+                                        <label for="edit_nom_entreprise" class="block text-sm font-medium text-gray-600">Nom de l'entreprise</label>
+                                        <input type="text" id="edit_nom_entreprise" required class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                    </div>
+                                    <div>
+                                        <label for="edit_personne_contact" class="block text-sm font-medium text-gray-600">Personne de contact</label>
+                                        <input type="text" id="edit_personne_contact" required class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                    </div>
+                                    <div>
+                                        <label for="edit_email_contact" class="block text-sm font-medium text-gray-600">Email de contact</label>
+                                        <input type="email" id="edit_email_contact" required class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                    </div>
+                                    <div>
+                                        <label for="edit_telephone_contact" class="block text-sm font-medium text-gray-600">Téléphone de contact</label>
+                                        <input type="tel" id="edit_telephone_contact" required class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                    </div>
+                                    <div>
+                                        <label for="edit_statut_abonnement" class="block text-sm font-medium text-gray-600">Statut</label>
+                                        <select id="edit_statut_abonnement" required class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                            <option value="Actif">Actif</option>
+                                            <option value="Inactif">Inactif</option>
+                                        </select>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="bg-gray-50 p-6 rounded-lg">
+                                <h3 class="text-xl font-semibold mb-4 border-b pb-2">Profil Public</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div class="md:col-span-1">
+                                        <label class="block text-sm font-medium text-gray-600 mb-2">Photo de Profil</label>
+                                        <img id="profile-image-preview" src="https://placehold.co/256x256/e2e8f0/a0aec0?text=Photo" class="w-48 h-48 rounded-full object-cover shadow-md">
+                                        <input type="file" id="image-upload-input" class="hidden" accept="image/*">
+                                        <button type="button" id="upload-image-btn" class="mt-4 w-48 text-center bg-white py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 transition">Téléverser une photo</button>
+                                        <button type="button" id="use-link-btn" class="mt-2 text-xs text-blue-600 hover:underline">ou utiliser un lien</button>
+                                        <div id="image-url-container" class="mt-2 hidden"><input type="url" id="image-url-input" placeholder="https://..." class="w-full text-xs px-2 py-1 border rounded-md"></div>
+                                        <div id="upload-progress-container" class="mt-2 w-48 hidden">
+                                            <div class="w-full bg-gray-200 rounded-full h-2.5"><div id="upload-progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div></div>
+                                            <p id="upload-status" class="text-xs text-center mt-1 text-gray-500"></p>
+                                        </div>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <form id="edit-profile-form" class="space-y-4">
+                                            <div>
+                                                <label for="edit_nom_public" class="block text-sm font-medium text-gray-600">Nom Public</label>
+                                                <input type="text" id="edit_nom_public" placeholder="Ex: Coach Alex Konan" class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                            </div>
+                                            <div>
+                                                <label for="edit_titre_professionnel" class="block text-sm font-medium text-gray-600">Titre / Slogan</label>
+                                                <input type="text" id="edit_titre_professionnel" placeholder="Ex: Expert en transformation physique" class="mt-1 w-full px-4 py-2 border rounded-lg">
+                                            </div>
+                                            <div>
+                                                <label for="edit_biographie" class="block text-sm font-medium text-gray-600">Biographie</label>
+                                                <textarea id="edit_biographie" rows="6" placeholder="Présentez-vous en quelques lignes..." class="mt-1 w-full px-4 py-2 border rounded-lg"></textarea>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 p-6 rounded-lg">
+                                <h3 class="text-xl font-semibold mb-4 border-b pb-2">Gestion des Liens</h3>
+                                 <div class="space-y-4">
+                                    <div id="links-list-container" class="space-y-2"></div>
+                                    <div class="flex items-center gap-2 pt-4 border-t">
+                                        <select id="new-link-type" class="w-1/3 px-4 py-2 border rounded-lg bg-white">
+                                            <option value="website">Site Web</option><option value="linkedin">LinkedIn</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="x-twitter">X (Twitter)</option><option value="youtube">YouTube</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="tel">Téléphone</option><option value="other">Autre</option>
+                                        </select>
+                                        <input type="text" id="new-link-url" placeholder="URL ou information (ex: +225... pour WhatsApp)" class="flex-grow px-4 py-2 border rounded-lg">
+                                        <button type="button" id="add-new-link-btn" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors">+ Ajouter</button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-gray-50 p-6 rounded-lg">
+                                <div class="flex justify-between items-center mb-4 border-b pb-2">
+                                    <h3 class="text-xl font-semibold">Gestion du Portfolio</h3>
+                                    <button id="open-portfolio-modal-btn" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors">
+                                        + Ajouter un élément
+                                    </button>
+                                </div>
+                                <div id="portfolio-list-container" class="space-y-4"></div>
+                            </div>
+
+                        </div>
+                        <div class="lg:col-span-1">
+                            <div class="bg-gray-50 p-6 rounded-lg sticky top-6">
+                                <h3 class="text-xl font-semibold mb-4 border-b pb-2">QR Code (Version Finale)</h3>
+                                <p class="text-sm text-gray-500 mb-4">Ce code pointera vers le site en ligne une fois déployé.</p>
+                                <div id="qrcode-container" class="flex justify-center p-4 bg-white border rounded-lg">
+                                </div>
+                                <button id="download-qr-btn" class="mt-4 w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 transition-colors">
+                                    Télécharger (PNG)
+                                </button>
+                                <hr class="my-4">
+                                <p class="text-sm text-gray-500 mb-2">Pour tester localement :</p>
+                                <button id="copy-test-link-btn" class="w-full bg-gray-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-700 transition-colors">
+                                    Copier le lien de test
+                                </button>
+                                <p id="qr-url-display" class="mt-2 text-xs text-gray-400 break-all"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 flex justify-end">
+                        <button id="save-all-changes-btn" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50">
+                            <span id="save-btn-text">Enregistrer les modifications</span>
+                        </button>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <div id="portfolio-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden modal-overlay">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6 modal-content scale-95">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-2xl font-bold">Ajouter un élément au portfolio</h3>
+                    <button id="close-portfolio-modal-btn" class="text-gray-400 hover:text-gray-600 text-3xl leading-none">&times;</button>
+                </div>
+                
+                <form id="portfolio-form">
+                    <div class="space-y-4">
+                        <input type="text" id="portfolio-title" placeholder="Titre (ex: Projet Villa G)" required class="w-full px-4 py-2 border rounded-lg">
+                        <textarea id="portfolio-desc" placeholder="Courte description..." rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                        
+                        <div class="mb-4 border-b border-gray-200">
+                            <nav class="flex space-x-4" aria-label="Tabs">
+                                <button type="button" id="tab-upload" class="tab-btn active px-3 py-2 font-medium text-sm rounded-t-lg border-b-2">Téléverser (Recommandé)</button>
+                                <button type="button" id="tab-link" class="tab-btn px-3 py-2 font-medium text-sm rounded-t-lg border-b-2 border-transparent text-gray-500 hover:text-gray-700">Utiliser un lien</button>
+                            </nav>
+                        </div>
+
+                        <div id="tab-upload-content">
+                            <label for="portfolio-file" class="block text-sm font-medium text-gray-600 mb-1">Fichier (Image ou Vidéo)</label>
+                            <input type="file" id="portfolio-file" accept="image/*,video/*" class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                        </div>
+                        <div id="tab-link-content" class="hidden">
+                             <label for="portfolio-url" class="block text-sm font-medium text-gray-600 mb-1">URL du média (Image ou Vidéo)</label>
+                             <input type="url" id="portfolio-url" placeholder="https://..." class="w-full px-4 py-2 border rounded-lg">
+                             <p class="text-xs text-yellow-600 mt-1"><b>Attention :</b> La disponibilité et la vitesse de chargement de ce média dépendent d'un service externe. Utilisez cette option avec prudence.</p>
+                        </div>
+                        
+                        <input type="text" id="portfolio-action-text" placeholder="Texte du bouton (ex: Voir plus)" class="w-full px-4 py-2 border rounded-lg">
+                        <input type="url" id="portfolio-action-link" placeholder="Lien d'action (URL)" class="w-full px-4 py-2 border rounded-lg">
+                        
+                        <div id="portfolio-modal-progress-container" class="w-full hidden">
+                            <div class="w-full bg-gray-200 rounded-full h-2.5"><div id="portfolio-modal-progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div></div>
+                            <p id="portfolio-modal-status" class="text-xs text-center mt-1 text-gray-500"></p>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button type="button" id="cancel-portfolio-modal-btn" class="bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg hover:bg-gray-300">Annuler</button>
+                        <button type="submit" id="submit-portfolio-item-btn" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700">Valider</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyATh0YPSH5lJ67iJf5bfN3afNuKly0QNlI",
+            authDomain: "carte-de-visite-1cae0.firebaseapp.com",
+            projectId: "carte-de-visite-1cae0",
+            storageBucket: "carte-de-visite-1cae0.firebasestorage.app",
+            messagingSenderId: "609191984957",
+            appId: "1:609191984957:web:ad572e02f7e6588eb40f54"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        // DOM Elements References
+        const loginContainer = document.getElementById('login-container');
+        const dashboardContainer = document.getElementById('dashboard-container');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const logoutButton = document.getElementById('logout-button');
+        const userEmailSpan = document.getElementById('user-email');
+        const mainContentView = document.getElementById('main-content-view');
+        const manageClientView = document.getElementById('manage-client-view');
+        const addClientBtn = document.getElementById('add-client-btn');
+        const addClientFormContainer = document.getElementById('add-client-form-container');
+        const addClientForm = document.getElementById('add-client-form');
+        const cancelAddClientBtn = document.getElementById('cancel-add-client-btn');
+        const clientsList = document.getElementById('clients-list');
+        const loadingClients = document.getElementById('loading-clients');
+        const backToListBtn = document.getElementById('back-to-list-btn');
+        const clientNameTitle = document.getElementById('client-name-title');
+        const saveAllChangesBtn = document.getElementById('save-all-changes-btn');
+        const saveBtnText = document.getElementById('save-btn-text');
+        const imagePreview = document.getElementById('profile-image-preview');
+        const imageUploadInput = document.getElementById('image-upload-input');
+        const uploadImageBtn = document.getElementById('upload-image-btn');
+        const useLinkBtn = document.getElementById('use-link-btn');
+        const imageUrlContainer = document.getElementById('image-url-container');
+        const imageUrlInput = document.getElementById('image-url-input');
+        const progressContainer = document.getElementById('upload-progress-container');
+        const progressBar = document.getElementById('upload-progress-bar');
+        const uploadStatus = document.getElementById('upload-status');
+        let newImageURL = null; 
+
+        const linksListContainer = document.getElementById('links-list-container');
+        const addNewLinkBtn = document.getElementById('add-new-link-btn');
+        const newLinkTypeInput = document.getElementById('new-link-type');
+        const newLinkUrlInput = document.getElementById('new-link-url');
+        let currentLinks = [];
+
+        const qrcodeContainer = document.getElementById('qrcode-container');
+        const downloadQrBtn = document.getElementById('download-qr-btn');
+        const qrUrlDisplay = document.getElementById('qr-url-display');
+        const copyTestLinkBtn = document.getElementById('copy-test-link-btn');
+        
+        const portfolioModal = document.getElementById('portfolio-modal');
+        const openPortfolioModalBtn = document.getElementById('open-portfolio-modal-btn');
+        const closePortfolioModalBtn = document.getElementById('close-portfolio-modal-btn');
+        const cancelPortfolioModalBtn = document.getElementById('cancel-portfolio-modal-btn');
+        const portfolioForm = document.getElementById('portfolio-form');
+        const submitPortfolioItemBtn = document.getElementById('submit-portfolio-item-btn');
+        const portfolioModalProgressContainer = document.getElementById('portfolio-modal-progress-container');
+        const portfolioModalProgressBar = document.getElementById('portfolio-modal-progress-bar');
+        const portfolioModalStatus = document.getElementById('portfolio-modal-status');
+        const portfolioFileInput = document.getElementById('portfolio-file');
+        const portfolioListContainer = document.getElementById('portfolio-list-container');
+        const portfolioUrlInput = document.getElementById('portfolio-url');
+        const tabUploadBtn = document.getElementById('tab-upload');
+        const tabLinkBtn = document.getElementById('tab-link');
+        const tabUploadContent = document.getElementById('tab-upload-content');
+        const tabLinkContent = document.getElementById('tab-link-content');
+        let portfolioSourceMode = 'upload';
+        
+        let currentPortfolio = [];
+
+        const notificationContainer = document.getElementById('notification-container');
+        const notificationContent = document.getElementById('notification-content');
+        const notificationMessage = document.getElementById('notification-message');
+        
+        function showNotification(message, type = 'success') {
+            notificationMessage.textContent = message;
+            notificationContent.className = `p-4 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' : 'bg-red-500'}`;
+            notificationContainer.style.transform = 'translateX(0)';
+            setTimeout(() => {
+                notificationContainer.style.transform = 'translateX(120%)';
+            }, 3000);
+        }
+
+        loginForm.addEventListener('submit', (e) => { e.preventDefault(); signInWithEmailAndPassword(auth, loginForm.email.value, loginForm.password.value).catch(error => loginError.textContent = "Email ou mot de passe incorrect."); });
+        logoutButton.addEventListener('click', () => signOut(auth));
+        onAuthStateChanged(auth, (user) => { if (user) { loginContainer.classList.add('hidden'); dashboardContainer.classList.remove('hidden'); userEmailSpan.textContent = user.email; showView('list'); listenForClients(); } else { dashboardContainer.classList.add('hidden'); loginContainer.classList.remove('hidden'); } });
+        function showView(viewName) { mainContentView.classList.add('hidden'); manageClientView.classList.add('hidden'); if (viewName === 'list') { mainContentView.classList.remove('hidden'); } else if (viewName === 'manage') { manageClientView.classList.remove('hidden'); } }
+        addClientBtn.addEventListener('click', () => addClientFormContainer.classList.remove('hidden'));
+        cancelAddClientBtn.addEventListener('click', () => { addClientFormContainer.classList.add('hidden'); addClientForm.reset(); });
+        
+        addClientForm.addEventListener('submit', async (e) => { 
+            e.preventDefault(); 
+            const newClient = { 
+                nom_entreprise: document.getElementById('add_nom_entreprise').value, 
+                personne_contact: document.getElementById('add_personne_contact').value, 
+                email_contact: document.getElementById('add_email_contact').value, 
+                telephone_contact: document.getElementById('add_telephone_contact').value, 
+                statut_abonnement: document.getElementById('add_statut_abonnement').value, 
+                createdAt: new Date(), 
+                profile: {} 
+            }; 
+            try { 
+                await addDoc(collection(db, "clients"), newClient); 
+                addClientForm.reset(); 
+                addClientFormContainer.classList.add('hidden'); 
+                showNotification('Client ajouté avec succès !');
+            } catch (error) { 
+                console.error("Erreur ajout client:", error); 
+                showNotification('Erreur lors de l\'ajout.', 'error');
+            } 
+        });
+        clientsList.addEventListener('click', (e) => { if (e.target && e.target.closest('.manage-client-btn')) { const clientId = e.target.closest('.manage-client-btn').dataset.id; handleManageClient(clientId); } });
+        backToListBtn.addEventListener('click', () => showView('list'));
+        
+        async function handleManageClient(clientId) {
+            showView('manage');
+            newImageURL = null;
+            imageUrlInput.value = '';
+            imageUrlContainer.classList.add('hidden');
+            progressContainer.classList.add('hidden');
+            const docRef = doc(db, "clients", clientId);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+                const client = docSnap.data();
+                const profile = client.profile || {}; 
+                clientNameTitle.textContent = client.nom_entreprise;
+                document.getElementById('edit_client_id').value = clientId;
+                document.getElementById('edit_nom_entreprise').value = client.nom_entreprise || '';
+                document.getElementById('edit_personne_contact').value = client.personne_contact || '';
+                document.getElementById('edit_email_contact').value = client.email_contact || '';
+                document.getElementById('edit_telephone_contact').value = client.telephone_contact || '';
+                document.getElementById('edit_statut_abonnement').value = client.statut_abonnement || 'Actif';
+                document.getElementById('edit_nom_public').value = profile.nom_public || '';
+                document.getElementById('edit_titre_professionnel').value = profile.titre_professionnel || '';
+                document.getElementById('edit_biographie').value = profile.biographie || '';
+                imagePreview.src = profile.photoURL || 'https://placehold.co/256x256/e2e8f0/a0aec0?text=Photo';
+                currentLinks = profile.links || [];
+                renderLinks();
+                currentPortfolio = profile.portfolio || [];
+                renderPortfolio();
+                generateQRCode(clientId);
+            } else {
+                showView('list');
+            }
+        }
+
+        function renderLinks() {
+            linksListContainer.innerHTML = '';
+            if (currentLinks.length === 0) {
+                linksListContainer.innerHTML = '<p class="text-sm text-gray-500 text-center">Aucun lien ajouté.</p>';
+            } else {
+                currentLinks.forEach((link, index) => {
+                    const linkEl = document.createElement('div');
+                    linkEl.className = 'flex items-center gap-2 bg-white p-2 rounded-lg border';
+                    linkEl.innerHTML = `<span class="font-semibold text-sm capitalize flex-shrink-0 w-24">${link.type.replace('-', ' ')}</span><input type="text" value="${link.url}" class="text-sm flex-grow bg-transparent outline-none" readonly><button data-index="${index}" class="remove-link-btn text-red-500 hover:text-red-700 p-1"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 pointer-events-none" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" /></svg></button>`;
+                    linksListContainer.appendChild(linkEl);
+                });
+            }
+        }
+
+        addNewLinkBtn.addEventListener('click', () => { const type = newLinkTypeInput.value; const url = newLinkUrlInput.value.trim(); if (!url) { showNotification("Veuillez entrer une URL.", "error"); return; } currentLinks.push({ type, url }); renderLinks(); newLinkUrlInput.value = ''; newLinkTypeInput.selectedIndex = 0; });
+        linksListContainer.addEventListener('click', (e) => { const removeBtn = e.target.closest('.remove-link-btn'); if (removeBtn) { const indexToRemove = parseInt(removeBtn.dataset.index, 10); currentLinks.splice(indexToRemove, 1); renderLinks(); } });
+        uploadImageBtn.addEventListener('click', () => imageUploadInput.click());
+        useLinkBtn.addEventListener('click', () => imageUrlContainer.classList.toggle('hidden'));
+        imageUrlInput.addEventListener('input', (e) => { const url = e.target.value; if(url) { imagePreview.src = url; newImageURL = null; } });
+        imageUploadInput.addEventListener('change', async (e) => { const file = e.target.files[0]; if (!file) return; imageUrlInput.value = ''; const reader = new FileReader(); reader.onload = (event) => { imagePreview.src = event.target.result; }; reader.readAsDataURL(file); const options = { maxSizeMB: 1, maxWidthOrHeight: 1024, useWebWorker: true, onProgress: (p) => { uploadStatus.textContent = `Optimisation... ${p}%`; } }; try { progressContainer.classList.remove('hidden'); uploadStatus.textContent = 'Optimisation de l\'image...'; const compressedFile = await imageCompression(file, options); uploadProfileImage(document.getElementById('edit_client_id').value, compressedFile); } catch (error) { uploadProfileImage(document.getElementById('edit_client_id').value, file); } });
+        
+        function uploadProfileImage(clientId, file) { if (!clientId) { showNotification("Erreur: ID client non trouvé.", "error"); return; } const storageRef = ref(storage, `profile_images/${clientId}/${Date.now()}_${file.name}`); const uploadTask = uploadBytesResumable(storageRef, file); progressContainer.classList.remove('hidden'); uploadTask.on('state_changed', (snapshot) => { const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100; progressBar.style.width = progress + '%'; uploadStatus.textContent = `Téléversement... ${Math.round(progress)}%`; }, (error) => { uploadStatus.textContent = "Échec de l'upload."; }, () => { getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => { newImageURL = downloadURL; uploadStatus.textContent = "Terminé !"; showNotification("Photo téléversée. N'oubliez pas d'enregistrer."); }); }); }
+        
+        openPortfolioModalBtn.addEventListener('click', () => { portfolioForm.reset(); portfolioModalProgressContainer.classList.add('hidden'); submitPortfolioItemBtn.disabled = false; portfolioModal.classList.remove('hidden'); switchTab('upload'); });
+        const closeModal = () => portfolioModal.classList.add('hidden');
+        closePortfolioModalBtn.addEventListener('click', closeModal);
+        cancelPortfolioModalBtn.addEventListener('click', closeModal);
+        tabUploadBtn.addEventListener('click', () => switchTab('upload'));
+        tabLinkBtn.addEventListener('click', () => switchTab('link'));
+
+        function switchTab(tab) { portfolioSourceMode = tab; if (tab === 'upload') { tabUploadBtn.classList.add('active'); tabLinkBtn.classList.remove('active'); tabUploadContent.classList.remove('hidden'); tabLinkContent.classList.add('hidden'); portfolioFileInput.required = true; portfolioUrlInput.required = false; } else { tabUploadBtn.classList.remove('active'); tabLinkBtn.classList.add('active'); tabUploadContent.classList.add('hidden'); tabLinkContent.classList.remove('hidden'); portfolioFileInput.required = false; portfolioUrlInput.required = true; } }
+        async function updateClientPortfolio(clientId, portfolioArray) { const clientRef = doc(db, "clients", clientId); try { await updateDoc(clientRef, { "profile.portfolio": portfolioArray }); } catch (error) { showNotification("La sauvegarde du portfolio a échoué.", "error"); throw error; } }
+        
+        portfolioForm.addEventListener('submit', async (e) => { 
+            e.preventDefault(); 
+            const title = document.getElementById('portfolio-title').value.trim(); 
+            if (!title) { showNotification("Le titre est obligatoire.", "error"); return; } 
+            submitPortfolioItemBtn.disabled = true; 
+            portfolioModalProgressContainer.classList.remove('hidden'); 
+            let mediaURL = ''; 
+            let fileType = 'image'; 
+            try { 
+                if (portfolioSourceMode === 'upload') { 
+                    const file = portfolioFileInput.files[0]; 
+                    if (!file) { throw new Error("Veuillez sélectionner un fichier."); } 
+                    const isImage = file.type.startsWith('image/'); 
+                    const isVideo = file.type.startsWith('video/'); 
+                    if (!isImage && !isVideo) { throw new Error("Format de fichier non supporté."); } 
+                    fileType = isImage ? 'image' : 'video'; 
+                    portfolioModalStatus.textContent = 'Préparation...'; 
+                    const finalFile = isImage ? await imageCompression(file, { maxSizeMB: 1.5, maxWidthOrHeight: 1920 }) : file; 
+                    mediaURL = await uploadPortfolioMedia(finalFile); 
+                } else { 
+                    mediaURL = portfolioUrlInput.value.trim(); 
+                    if (!mediaURL) { throw new Error("Veuillez entrer une URL."); } 
+                    if (/\.(mp4|mov|webm)$/i.test(mediaURL)) fileType = 'video'; 
+                } 
+                const newItem = { type: fileType, mediaURL, title, description: document.getElementById('portfolio-desc').value.trim(), actionText: document.getElementById('portfolio-action-text').value.trim(), actionLink: document.getElementById('portfolio-action-link').value.trim() }; 
+                currentPortfolio.push(newItem); 
+                const clientId = document.getElementById('edit_client_id').value; 
+                await updateClientPortfolio(clientId, currentPortfolio); 
+                renderPortfolio(); 
+                closeModal(); 
+                showNotification("Élément ajouté au portfolio !"); 
+            } catch (error) { 
+                portfolioModalStatus.textContent = `Échec: ${error.message}`; 
+            } finally { 
+                submitPortfolioItemBtn.disabled = false; 
+            } 
+        });
+
+        function uploadPortfolioMedia(file) { return new Promise((resolve, reject) => { const clientId = document.getElementById('edit_client_id').value; const storageRef = ref(storage, `portfolio_media/${clientId}/${Date.now()}_${file.name}`); const uploadTask = uploadBytesResumable(storageRef, file); uploadTask.on('state_changed', (snapshot) => { const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100; portfolioModalProgressBar.style.width = progress + '%'; portfolioModalStatus.textContent = `Téléversement... ${Math.round(progress)}%`; }, (error) => reject(error), () => getDownloadURL(uploadTask.snapshot.ref).then(resolve)); }); }
+        
+        function renderPortfolio() {
+            portfolioListContainer.innerHTML = '';
+            if (currentPortfolio.length === 0) {
+                portfolioListContainer.innerHTML = '<p class="text-sm text-gray-500 text-center">Aucun élément dans le portfolio.</p>';
+            } else {
+                currentPortfolio.forEach((item, index) => {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = 'flex items-center gap-4 bg-white p-2 rounded-lg border';
+                    const thumbnail = item.type === 'image' ? `<img src="${item.mediaURL}" class="w-16 h-16 object-cover rounded-md">` : `<video src="${item.mediaURL}#t=0.1" class="w-16 h-16 object-cover rounded-md" preload="metadata"></video>`;
+                    itemEl.innerHTML = `${thumbnail}<div class="flex-grow"><p class="font-bold">${item.title}</p><p class="text-xs text-gray-500">${item.description.substring(0, 50)}...</p></div><button data-index="${index}" class="remove-portfolio-item-btn text-red-500 hover:text-red-700 p-1"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 pointer-events-none" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" /></svg></button>`;
+                    portfolioListContainer.appendChild(itemEl);
+                });
+            }
+        }
+
+        portfolioListContainer.addEventListener('click', async (e) => { const removeBtn = e.target.closest('.remove-portfolio-item-btn'); if (removeBtn) { const indexToRemove = parseInt(removeBtn.dataset.index, 10); const itemToRemove = currentPortfolio[indexToRemove]; currentPortfolio.splice(indexToRemove, 1); renderPortfolio(); try { const clientId = document.getElementById('edit_client_id').value; await updateClientPortfolio(clientId, currentPortfolio); showNotification("Élément supprimé."); } catch (error) { showNotification("La suppression a échoué. Restauration...", "error"); currentPortfolio.splice(indexToRemove, 0, itemToRemove); renderPortfolio(); } } });
+        
+        saveAllChangesBtn.addEventListener('click', async () => {
+            const clientId = document.getElementById('edit_client_id').value;
+            if (!clientId) return;
+            saveBtnText.textContent = "Sauvegarde...";
+            saveAllChangesBtn.disabled = true;
+            const clientRef = doc(db, "clients", clientId);
+            const docSnap = await getDoc(clientRef);
+            const existingProfile = docSnap.data().profile || {};
+            let finalImageURL;
+            const urlFromInput = imageUrlInput.value.trim();
+            if (newImageURL) { finalImageURL = newImageURL; } 
+            else if (urlFromInput) { finalImageURL = urlFromInput; } 
+            else { finalImageURL = existingProfile.photoURL || null; }
+            const updatedData = {
+                nom_entreprise: document.getElementById('edit_nom_entreprise').value,
+                personne_contact: document.getElementById('edit_personne_contact').value,
+                email_contact: document.getElementById('edit_email_contact').value,
+                telephone_contact: document.getElementById('edit_telephone_contact').value,
+                statut_abonnement: document.getElementById('edit_statut_abonnement').value,
+                profile: { ...existingProfile, nom_public: document.getElementById('edit_nom_public').value, titre_professionnel: document.getElementById('edit_titre_professionnel').value, biographie: document.getElementById('edit_biographie').value, photoURL: finalImageURL, links: currentLinks }
+            };
+            try { await updateDoc(clientRef, updatedData); showNotification('Modifications enregistrées avec succès !'); showView('list'); } catch (error) { showNotification("Erreur lors de la mise à jour.", "error"); } finally { saveBtnText.textContent = "Enregistrer les modifications"; saveAllChangesBtn.disabled = false; }
+        });
+
+        function listenForClients() { const q = query(collection(db, "clients")); onSnapshot(q, (querySnapshot) => { loadingClients.classList.add('hidden'); clientsList.innerHTML = ''; if (querySnapshot.empty) { clientsList.innerHTML = '<p class="text-gray-500 text-center">Aucun client trouvé. Ajoutez-en un !</p>'; } else { const clientsData = []; querySnapshot.forEach((doc) => { clientsData.push({ id: doc.id, ...doc.data() }); }); clientsList.innerHTML = clientsData.map(client => `<div class="bg-white p-4 rounded-lg shadow-md flex justify-between items-center client-card"><div><p class="font-bold text-lg">${client.nom_entreprise}</p><p class="text-sm text-gray-600">${client.personne_contact} - ${client.email_contact}</p></div><div class="flex items-center gap-4"><span class="text-sm font-semibold px-3 py-1 rounded-full ${client.statut_abonnement === 'Actif' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${client.statut_abonnement}</span><button data-id="${client.id}" class="manage-client-btn text-blue-500 hover:text-blue-700 font-semibold py-1 px-3 rounded-lg border border-blue-500 hover:bg-blue-500 hover:text-white transition-colors">Gérer</button></div></div>`).join(''); } }, (error) => { clientsList.innerHTML = '<p class="text-red-500 text-center">Erreur de chargement des données.</p>'; }); }
+        
+        function generateQRCode(clientId) { qrcodeContainer.innerHTML = ''; const deployedUrl = "https://carte-de-visite-1cae0.web.app"; const profileUrl = `${deployedUrl}/profile.html?id=${clientId}`; qrUrlDisplay.textContent = `URL Finale: ${profileUrl}`; QRCode.toCanvas(profileUrl, { errorCorrectionLevel: 'H', width: 224, margin: 2, color: { dark:"#000000", light:"#FFFFFF" } }, function (err, canvas) { if (err) throw err; qrcodeContainer.appendChild(canvas); }); }
+        downloadQrBtn.addEventListener('click', () => { const canvas = qrcodeContainer.querySelector('canvas'); if (canvas) { const pngUrl = canvas.toDataURL("image/png").replace("image/png", "image/octet-stream"); let downloadLink = document.createElement("a"); downloadLink.href = pngUrl; const clientId = document.getElementById('edit_client_id').value; downloadLink.download = `qrcode-profil-${clientId}.png`; document.body.appendChild(downloadLink); downloadLink.click(); document.body.removeChild(downloadLink); } });
+        copyTestLinkBtn.addEventListener('click', () => { const clientId = document.getElementById('edit_client_id').value; if (!clientId) return; const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/')); const testUrl = `${baseUrl}/profile.html?id=${clientId}`; const textArea = document.createElement("textarea"); textArea.value = testUrl; textArea.style.top = "0"; textArea.style.left = "0"; textArea.style.position = "fixed"; document.body.appendChild(textArea); textArea.focus(); textArea.select(); try { const successful = document.execCommand('copy'); if(successful) { const originalText = copyTestLinkBtn.textContent; copyTestLinkBtn.textContent = 'Copié !'; copyTestLinkBtn.classList.add('bg-green-500'); setTimeout(() => { copyTestLinkBtn.textContent = originalText; copyTestLinkBtn.classList.remove('bg-green-500'); }, 2000); } else { showNotification('La copie a échoué.', 'error'); } } catch (err) { showNotification('La copie a échoué.', 'error'); } document.body.removeChild(textArea); });
+    </script>
+</body>
+</html>
+
